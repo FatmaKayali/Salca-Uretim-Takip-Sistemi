@@ -1,0 +1,13 @@
+## Ignore Visual Studio and VS Code workspace settings
+.vscode/
+
+# Build folders
+bin/
+obj/
+
+# User-specific files
+*.user
+*.suo
+
+# Rider/IDE configs
+.idea/
