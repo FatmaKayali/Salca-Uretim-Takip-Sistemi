@@ -11,3 +11,6 @@ obj/
 
 # Rider/IDE configs
 .idea/
+
+# Temporary working file
+/UretimTakip/temp_block.txt
