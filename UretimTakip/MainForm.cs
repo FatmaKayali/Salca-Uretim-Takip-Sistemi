@@ -101,12 +101,6 @@ namespace UretimTakip
             }
         }
 
-        // Bölgesel transfer değerleri (form alanı yok, dialog ile girilir)
-        private decimal _yeniciftlikDomatestenUretim = 0;
-        private decimal _gonenDomatestenUretim = 0;
-        private decimal _yeniciftlikBiberdenUretim = 0;
-        private decimal _gonenBiberdenUretim = 0;
-
         // Doğalgaz aylık parametreleri
         private DateTime _dogalgazAylikBaslangic = DateTime.MinValue;
         private DateTime _dogalgazAylikBitis = DateTime.MinValue;
@@ -258,23 +252,7 @@ namespace UretimTakip
             pnl.Controls.Add(tblGiris);
 
             // Tüm işlem butonları - Yatay FlowLayoutPanel içinde (formun alt kısmında)
-            var btnBolgeselTransfer = new Button
-            {
-                Text = "Transferden Yapılan Üretim Ekle",
-                Size = new Size(280, 35),
-                BackColor = Color.FromArgb(255, 140, 0),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-            btnBolgeselTransfer.Click += BtnBolgeselTransfer_Click;
-            toolTip.SetToolTip(btnBolgeselTransfer, "Yeniçiftlik veya Gönen'den gelen transferleri ekle");
-
-            pnl.Controls.Add(btnBolgeselTransfer);
-            btnBolgeselTransfer.BringToFront();
-
-            // Günlük Doğalgaz Girişi Butonu - Sağ üst köşe (Transfer butonunun altında)
+            // Günlük Doğalgaz Girişi Butonu - Sağ üst köşe
             var btnDogalgazGunluk = new Button
             {
                 Text = "Doğalgaz Tüketim Ekle",
@@ -328,14 +306,14 @@ namespace UretimTakip
             btnElektrikAylik.Click += BtnElektrikAylik_Click;
             toolTip.SetToolTip(btnElektrikAylik, "Elektrik aylık kWh ve TL parametrelerini gir");
 
-            // Alt yatay panel: Transfer, Kaydet, Temizle (alt-kısım, solda)
+            // Alt yatay panel: Kaydet, Temizle (alt-kısım, solda)
             var pnlIslemButonlar5 = new FlowLayoutPanel
             {
                 AutoSize = true,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false
             };
-            pnlIslemButonlar5.Controls.AddRange(new Control[] { btnBolgeselTransfer, btnKaydet, btnTemizle });
+            pnlIslemButonlar5.Controls.AddRange(new Control[] { btnKaydet, btnTemizle });
             pnl.Controls.Add(pnlIslemButonlar5);
             pnlIslemButonlar5.BringToFront();
 
@@ -368,7 +346,7 @@ namespace UretimTakip
                 if (yBottom < 20) yBottom = Math.Max(20, pnl.Height - pnlSagDikey.PreferredSize.Height - 10);
                 pnlSagDikey.Location = new Point(xRight, yBottom);
 
-                // Alt-orta: Transfer/Kaydet/Temizle panelini formun alt ortasına (biraz sağa kaydırılmış) yerleştir
+                // Alt-orta: Kaydet/Temizle panelini formun alt ortasına (biraz sağa kaydırılmış) yerleştir
                 int shiftRight = 360; // px — ihtiyaca göre azalt/artır
                 var centerX = (pnl.Width - pnlIslemButonlar5.PreferredSize.Width) / 2 + shiftRight;
                 var maxAllowedX = pnl.Width - pnlIslemButonlar5.PreferredSize.Width - 20;
@@ -683,15 +661,9 @@ namespace UretimTakip
                 // Aseptik girdileri (ham)
                 decimal aseptikDomates = mevcutKayit != null ? InputOrOld(txtAseptikDomates, mevcutKayit.AseptikDomates_KG) : ParseDecimal(txtAseptikDomates.Text);
                 decimal aseptikBiber = mevcutKayit != null ? InputOrOld(txtAseptikBiber, mevcutKayit.AseptikBiber_KG) : ParseDecimal(txtAseptikBiber.Text);
-                decimal yeniciftlikDomates = _yeniciftlikDomatestenUretim;
-                decimal gonenDomates = _gonenDomatestenUretim;
-                decimal yeniciftlikBiber = _yeniciftlikBiberdenUretim;
-                decimal gonenBiber = _gonenBiberdenUretim;
-
-                // Toplam imalata aseptik (ham) ve aseptikten elde edilen üretimler dahil ediliyor
+                // Toplam imalata bölgesel transferler dahil edilmiyor.
                 decimal toplamImalat = domatesUretim + biberUretim + aseptikDomates + aseptikBiber +
-                                        aseptikDomatesUretim + aseptikBiberUretim +
-                                        yeniciftlikDomates + gonenDomates + yeniciftlikBiber + gonenBiber;
+                                        aseptikDomatesUretim + aseptikBiberUretim;
 
                 decimal islenenDomates = mevcutKayit != null ? InputOrOld(txtIslenenDomates, mevcutKayit.IslenenDomates_KG) : ParseDecimal(txtIslenenDomates.Text);
                 decimal islenenBiber = mevcutKayit != null ? InputOrOld(txtIslenenBiber, mevcutKayit.IslenenBiber_KG) : ParseDecimal(txtIslenenBiber.Text);
@@ -717,11 +689,8 @@ namespace UretimTakip
                 kayit.AseptikBiber_KG = aseptikBiber;
                 kayit.AseptikDomatestenUretim_KG = aseptikDomatesUretim;
                 kayit.AseptikBiberdenUretim_KG = aseptikBiberUretim;
-                kayit.YeniciftlikDomatestenUretim_KG = yeniciftlikDomates;
-                kayit.GonenDomatestenUretim_KG = gonenDomates;
-                kayit.YeniciftlikBiberdenUretim_KG = yeniciftlikBiber;
-                kayit.GonenBiberdenUretim_KG = gonenBiber;
-                kayit.ToplamImalat_KG = toplamImalat;
+                // Keep legacy regional values stored; display and calculations subtract them.
+                kayit.ToplamImalat_KG = toplamImalat + GetBolgeselUretimToplami(kayit);
                 // Enerji/maliyet alanları güncellenmediği sürece mevcut değerler korunur
                 kayit.GercekDomatesRandimani = gercekDomatesRandimani;
                 kayit.GercekBiberRandimani = gercekBiberRandimani;
@@ -759,10 +728,6 @@ namespace UretimTakip
             txtAseptikBiber.Text = "0";
             txtAseptikDomatestenUretim.Text = "0";
             txtAseptikBiberdenUretim.Text = "0";
-            _yeniciftlikDomatestenUretim = 0;
-            _gonenDomatestenUretim = 0;
-            _yeniciftlikBiberdenUretim = 0;
-            _gonenBiberdenUretim = 0;
         }
 
         private void BtnSil_Click(object? sender, EventArgs e)
@@ -996,10 +961,6 @@ namespace UretimTakip
                             AseptikBiber_KG = 0,
                             AseptikDomatestenUretim_KG = 0,
                             AseptikBiberdenUretim_KG = 0,
-                            YeniciftlikDomatestenUretim_KG = 0,
-                            GonenDomatestenUretim_KG = 0,
-                            YeniciftlikBiberdenUretim_KG = 0,
-                            GonenBiberdenUretim_KG = 0,
                             ToplamImalat_KG = 0,
                             DogalgazBirimMaliyet_SM3 = 0,
                             DogalgazBirimMaliyet_TL = 0,
@@ -1016,9 +977,10 @@ namespace UretimTakip
                     kayit.DogalgazTuketimi_SM3 = stdm3Val;
 
                     // Doğalgaz Birim Maliyet (SM3/KG) = Doğalgaz Tüketim (SM3) / Toplam İmalat (KG)
-                    if (kayit.ToplamImalat_KG > 0)
+                    var toplamImalat = GetBolgesizToplamImalat(kayit);
+                    if (toplamImalat > 0)
                     {
-                        kayit.DogalgazBirimMaliyet_SM3 = stdm3Val / kayit.ToplamImalat_KG;
+                        kayit.DogalgazBirimMaliyet_SM3 = stdm3Val / toplamImalat;
                     }
                     else
                     {
@@ -1167,35 +1129,6 @@ var headerToKeywords = new Dictionary<string, string[]>
     {
         "aseptik biberden yapilan uretim", "aseptik biberden yapılan üretim",
         "aseptik biberden uretim", "aseptik biberden"
-    },
-
-    ["yeniciftlik_domatesten_uretim"] = new[]
-    {
-        // Aseptik
-        "yeniciftlik aseptik domatesten yapilan uretim", "yeniçiftlik aseptik domatesten yapılan üretim",
-        "yeniciftlik aseptik domatesten uretim", "yeniçiftlik aseptik domatesten uretim",
-        "yeniciftlik aseptik domatesten", "yeniçiftlik aseptik domatesten"
-    },
-    ["yeniciftlik_biberden_uretim"] = new[]
-    {
-        // Aseptik
-        "yeniciftlik aseptik biberden yapilan uretim", "yeniçiftlik aseptik biberden yapılan üretim",
-        "yeniciftlik aseptik biberden uretim", "yeniçiftlik aseptik biberden uretim",
-        "yeniciftlik aseptik biberden", "yeniçiftlik aseptik biberden"
-    },
-    ["gonen_domatesten_uretim"] = new[]
-    {
-        // Aseptik
-        "gonen aseptik domatesten yapilan uretim", "gönen aseptik domatesten yapılan üretim",
-        "gonen aseptik domatesten uretim", "gönen aseptik domatesten uretim",
-        "gonen aseptik domatesten", "gönen aseptik domatesten"
-    },
-    ["gonen_biberden_uretim"] = new[]
-    {
-        // Aseptik
-        "gonen aseptik biberden yapilan uretim", "gönen aseptik biberden yapılan üretim",
-        "gonen aseptik biberden uretim", "gönen aseptik biberden uretim",
-        "gonen aseptik biberden", "gönen aseptik biberden"
     },
 
     ["toplam_imalat"] = new[]
@@ -1447,11 +1380,25 @@ var headerToKeywords = new Dictionary<string, string[]>
                     return;
                 }
 
+                bool IsRegionalHeader(string rawHeader, string normalizedHeader)
+                {
+                    var rawLower = (rawHeader ?? string.Empty).ToLowerInvariant();
+                    return normalizedHeader.Contains("yenicift") || rawLower.Contains("yeniçift") ||
+                           normalizedHeader.Contains("gonen") || rawLower.Contains("gönen");
+                }
+
+                bool hasRegionalProductionHeaders = headers.Any(header =>
+                {
+                    var rawHeader = header ?? string.Empty;
+                    return IsRegionalHeader(rawHeader, Normalize(rawHeader));
+                });
+
                 // Local mapping function: takes both the raw header and normalized header
                 void ApplyColumnMapping(string rawHeader, string h, decimal val, UretimKayit kayit)
                 {
                     // prepare rawLower for currency/symbol checks (use raw header because Normalize strips symbols)
                     var rawLower = (rawHeader ?? string.Empty).ToLowerInvariant();
+                    if (IsRegionalHeader(rawHeader ?? string.Empty, h)) return;
 
                     // Direct guards for critical columns - if matched, write immediately and skip fuzzy scoring
                     try
@@ -1463,31 +1410,6 @@ var headerToKeywords = new Dictionary<string, string[]>
                         bool containsUretimWord = h.Contains("uretim") || rawLower.Contains("üretim") || rawLower.Contains("uretim");
                         bool containsYapilanWord = h.Contains("yapilan") || rawLower.Contains("yapılan") || rawLower.Contains("yapilan");
                         bool containsKgToken = h.Contains("kg") || h.Contains("(kg)") || rawLower.Contains("(kg)");
-                        bool hasYeniciftlikToken = h.Contains("yenicift") || rawLower.Contains("yenicift") || rawLower.Contains("yeniçift");
-                        bool hasGonenToken = h.Contains("gonen") || rawLower.Contains("gonen") || rawLower.Contains("gönen");
-
-                        // Bölgesel aseptik üretimler - öncelikli ham kontrol
-                        if (hasYeniciftlikToken && containsDomates && containsAseptik)
-                        {
-                            kayit.YeniciftlikDomatestenUretim_KG = val;
-                            return;
-                        }
-                        if (hasYeniciftlikToken && containsBiber && containsAseptik)
-                        {
-                            kayit.YeniciftlikBiberdenUretim_KG = val;
-                            return;
-                        }
-                        if (hasGonenToken && containsDomates && containsAseptik)
-                        {
-                            kayit.GonenDomatestenUretim_KG = val;
-                            return;
-                        }
-                        if (hasGonenToken && containsBiber && containsAseptik)
-                        {
-                            kayit.GonenBiberdenUretim_KG = val;
-                            return;
-                        }
-
                             // İşlenen domates / biber (direct guard)
                             if (containsIslenen && containsDomates)
                             {
@@ -1511,7 +1433,7 @@ var headerToKeywords = new Dictionary<string, string[]>
                             return;
                         }
                         // Domatesten yapılan üretim (normal, not aseptik or location-specific)
-                        if (containsDomates && (containsUretimWord || containsYapilanWord || containsKgToken) && !containsAseptik && !containsBiber && !hasYeniciftlikToken && !hasGonenToken)
+                        if (containsDomates && (containsUretimWord || containsYapilanWord || containsKgToken) && !containsAseptik && !containsBiber)
                         {
                             kayit.DomatestenUretim_KG = val;
                             return;
@@ -1528,30 +1450,6 @@ var headerToKeywords = new Dictionary<string, string[]>
                         if (containsAseptik && containsBiber && containsUretimWord)
                         {
                             kayit.AseptikBiberdenUretim_KG = val;
-                            return;
-                        }
-
-                        // Bölgesel aseptik üretimler (aseptik bilgisi olmayan başlıklar için fallback)
-                        bool hasYeniciftlik = hasYeniciftlikToken;
-                        bool hasGonen = hasGonenToken;
-                        if (hasYeniciftlik && containsDomates)
-                        {
-                            kayit.YeniciftlikDomatestenUretim_KG = val;
-                            return;
-                        }
-                        if (hasYeniciftlik && containsBiber)
-                        {
-                            kayit.YeniciftlikBiberdenUretim_KG = val;
-                            return;
-                        }
-                        if (hasGonen && containsDomates)
-                        {
-                            kayit.GonenDomatestenUretim_KG = val;
-                            return;
-                        }
-                        if (hasGonen && containsBiber)
-                        {
-                            kayit.GonenBiberdenUretim_KG = val;
                             return;
                         }
 
@@ -1657,21 +1555,6 @@ var headerToKeywords = new Dictionary<string, string[]>
                         if (scores.ContainsKey("elektrik_birim_maliyet_tlkg")) scores["elektrik_birim_maliyet_tlkg"] += 10;
                     }
 
-                    if (h.Contains("yenicift") || rawLower.Contains("yenicift") || rawLower.Contains("yeniçift"))
-                    {
-                        if (scores.ContainsKey("aseptik_domates_uretim")) scores["aseptik_domates_uretim"] += 2;
-                        if (scores.ContainsKey("aseptik_biber_uretim")) scores["aseptik_biber_uretim"] += 2;
-                        if (scores.ContainsKey("yeniciftlik_domatesten_uretim")) scores["yeniciftlik_domatesten_uretim"] += 6;
-                        if (scores.ContainsKey("yeniciftlik_biberden_uretim")) scores["yeniciftlik_biberden_uretim"] += 6;
-                    }
-                    if (h.Contains("gonen") || rawLower.Contains("gonen") || rawLower.Contains("gönen"))
-                    {
-                        if (scores.ContainsKey("aseptik_domates_uretim")) scores["aseptik_domates_uretim"] += 2;
-                        if (scores.ContainsKey("aseptik_biber_uretim")) scores["aseptik_biber_uretim"] += 2;
-                        if (scores.ContainsKey("gonen_domatesten_uretim")) scores["gonen_domatesten_uretim"] += 6;
-                        if (scores.ContainsKey("gonen_biberden_uretim")) scores["gonen_biberden_uretim"] += 6;
-                    }
-
                     foreach (var kv in headerToKeywords)
                     {
                         var key = kv.Key;
@@ -1706,10 +1589,6 @@ var headerToKeywords = new Dictionary<string, string[]>
                             case "aseptik_biber_uretim": kayit.AseptikBiberdenUretim_KG = val; break;
                             case "aseptik_domates": kayit.AseptikDomates_KG = val; break;
                             case "aseptik_biber": kayit.AseptikBiber_KG = val; break;
-                            case "yeniciftlik_domatesten_uretim": kayit.YeniciftlikDomatestenUretim_KG = val; break;
-                            case "yeniciftlik_biberden_uretim": kayit.YeniciftlikBiberdenUretim_KG = val; break;
-                            case "gonen_domatesten_uretim": kayit.GonenDomatestenUretim_KG = val; break;
-                            case "gonen_biberden_uretim": kayit.GonenBiberdenUretim_KG = val; break;
                             case "toplam_imalat": kayit.ToplamImalat_KG = val; break;
                             case "gercek_domates_randimani": kayit.GercekDomatesRandimani = val; break;
                             case "gercek_biber_randimani": kayit.GercekBiberRandimani = val; break;
@@ -1746,10 +1625,6 @@ var headerToKeywords = new Dictionary<string, string[]>
                             AseptikBiber_KG = 0,
                             AseptikDomatestenUretim_KG = 0,
                             AseptikBiberdenUretim_KG = 0,
-                            YeniciftlikDomatestenUretim_KG = 0,
-                            GonenDomatestenUretim_KG = 0,
-                            YeniciftlikBiberdenUretim_KG = 0,
-                            GonenBiberdenUretim_KG = 0,
                             ToplamImalat_KG = 0,
                             DogalgazBirimMaliyet_SM3 = 0,
                             DogalgazBirimMaliyet_TL = 0,
@@ -1761,21 +1636,37 @@ var headerToKeywords = new Dictionary<string, string[]>
                         created = true;
                     }
 
-                        // For each column (starting from index 1) try to map header -> property
-                        for (int c = 1; c < Math.Min(headers.Count, row.Length); c++)
-                        {
-                            var rawHeader = headers[c] ?? string.Empty;
-                            var h = Normalize(rawHeader);
-                            var cell = row[c];
-                            var val = ParseNumericString(cell);
+                    bool totalImalatImported = false;
+                    decimal importedRegionalProduction = 0m;
+                    for (int c = 1; c < Math.Min(headers.Count, row.Length); c++)
+                    {
+                        var rawHeader = headers[c] ?? string.Empty;
+                        var h = Normalize(rawHeader);
+                        var cell = row[c];
+                        var val = ParseNumericString(cell);
 
-                            ApplyColumnMapping(rawHeader, h, val, kayit);
-                        }
+                        if (!string.IsNullOrWhiteSpace(cell) && h.Contains("toplam") && h.Contains("imalat"))
+                            totalImalatImported = true;
+
+                        if (IsRegionalHeader(rawHeader, h))
+                            importedRegionalProduction += val;
+
+                        ApplyColumnMapping(rawHeader, h, val, kayit);
+                    }
+
+                    if (totalImalatImported)
+                    {
+                        var mevcutBolgeselUretim = GetBolgeselUretimToplami(kayit);
+                        kayit.ToplamImalat_KG = hasRegionalProductionHeaders
+                            ? Math.Max(0m, kayit.ToplamImalat_KG - importedRegionalProduction) + mevcutBolgeselUretim
+                            : kayit.ToplamImalat_KG + mevcutBolgeselUretim;
+                    }
 
                     // After applying columns, update derived fields if needed (e.g., unit costs) - keep existing logic minimal
-                    if (kayit.ToplamImalat_KG > 0 && kayit.DogalgazTuketimi_SM3 > 0)
+                    var toplamImalat = GetBolgesizToplamImalat(kayit);
+                    if (toplamImalat > 0 && kayit.DogalgazTuketimi_SM3 > 0)
                     {
-                        kayit.DogalgazBirimMaliyet_SM3 = kayit.DogalgazTuketimi_SM3 / kayit.ToplamImalat_KG;
+                        kayit.DogalgazBirimMaliyet_SM3 = kayit.DogalgazTuketimi_SM3 / toplamImalat;
                     }
 
                     if (created)
@@ -2142,14 +2033,6 @@ var headerToKeywords = new Dictionary<string, string[]>
             txtAseptikBiber.Text = ParseGridValue(row.Cells["AseptikBiber_KG"].Value);
             txtAseptikDomatestenUretim.Text = ParseGridValue(row.Cells["AseptikDomatestenUretim_KG"].Value);
             txtAseptikBiberdenUretim.Text = ParseGridValue(row.Cells["AseptikBiberdenUretim_KG"].Value);
-            if (dgvKayitlar.Columns["YeniciftlikDomatestenUretim_KG"] != null)
-                _yeniciftlikDomatestenUretim = ParseDecimal(row.Cells["YeniciftlikDomatestenUretim_KG"].Value?.ToString() ?? "0");
-            if (dgvKayitlar.Columns["GonenDomatestenUretim_KG"] != null)
-                _gonenDomatestenUretim = ParseDecimal(row.Cells["GonenDomatestenUretim_KG"].Value?.ToString() ?? "0");
-            if (dgvKayitlar.Columns["YeniciftlikBiberdenUretim_KG"] != null)
-                _yeniciftlikBiberdenUretim = ParseDecimal(row.Cells["YeniciftlikBiberdenUretim_KG"].Value?.ToString() ?? "0");
-            if (dgvKayitlar.Columns["GonenBiberdenUretim_KG"] != null)
-                _gonenBiberdenUretim = ParseDecimal(row.Cells["GonenBiberdenUretim_KG"].Value?.ToString() ?? "0");
         }
 
         // Fareyle sürükleyerek DataGridView içinde pan yapmayı sağlayan event handlerlar
@@ -2289,6 +2172,23 @@ var headerToKeywords = new Dictionary<string, string[]>
             ToplamSatiriEkle(kayitlar);
         }
 
+        private static decimal GetBolgeselUretimToplami(UretimKayit kayit) =>
+            kayit.YeniciftlikDomatestenUretim_KG +
+            kayit.GonenDomatestenUretim_KG +
+            kayit.YeniciftlikBiberdenUretim_KG +
+            kayit.GonenBiberdenUretim_KG;
+
+        private static decimal GetBolgesizToplamImalat(UretimKayit kayit) =>
+            Math.Max(0m, kayit.ToplamImalat_KG - GetBolgeselUretimToplami(kayit));
+
+        private static decimal GetBolgesizBirimDeger(decimal birimDeger, UretimKayit kayit)
+        {
+            var toplamImalat = GetBolgesizToplamImalat(kayit);
+            return toplamImalat > 0m
+                ? birimDeger * kayit.ToplamImalat_KG / toplamImalat
+                : 0m;
+        }
+
         private void ToplamSatiriEkle(List<UretimKayit> kayitlar)
         {
             if (kayitlar == null || kayitlar.Count == 0)
@@ -2311,11 +2211,7 @@ var headerToKeywords = new Dictionary<string, string[]>
             var toplamAseptikBiber = kayitlar.Sum(k => k.AseptikBiber_KG);
             var toplamAseptikDomatestenUretim = kayitlar.Sum(k => k.AseptikDomatestenUretim_KG);
             var toplamAseptikBiberdenUretim = kayitlar.Sum(k => k.AseptikBiberdenUretim_KG);
-            var toplamYeniciftlikDomates = kayitlar.Sum(k => k.YeniciftlikDomatestenUretim_KG);
-            var toplamGonenDomates = kayitlar.Sum(k => k.GonenDomatestenUretim_KG);
-            var toplamYeniciftlikBiber = kayitlar.Sum(k => k.YeniciftlikBiberdenUretim_KG);
-            var toplamGonenBiber = kayitlar.Sum(k => k.GonenBiberdenUretim_KG);
-            var toplamImalat = kayitlar.Sum(k => k.ToplamImalat_KG);
+            var toplamImalat = kayitlar.Sum(GetBolgesizToplamImalat);
             var toplamElektrikMaliyet = kayitlar.Sum(k => k.ElektrikBirimMaliyet_TL);
             decimal ortElektrikBirimTL = 0m; // will compute after toplamElektrikTutar is available
 
@@ -2352,10 +2248,6 @@ var headerToKeywords = new Dictionary<string, string[]>
             dgvKayitlar.Columns.Add("AseptikBiber_KG", "Biberden Yapılan Aseptik Biber (KG):");
             dgvKayitlar.Columns.Add("AseptikDomatestenUretim_KG", "Aseptik Domatesten Yapılan Üretim (KG):");
             dgvKayitlar.Columns.Add("AseptikBiberdenUretim_KG", "Aseptik Biberden Yapılan Üretim (KG):");
-            dgvKayitlar.Columns.Add("YeniciftlikDomatestenUretim_KG", "Yeniçiftlik Aseptik Domatesten Yapılan Üretim (KG):");
-            dgvKayitlar.Columns.Add("GonenDomatestenUretim_KG", "Gönen Aseptik Domatesten Yapılan Üretim (KG):");
-            dgvKayitlar.Columns.Add("YeniciftlikBiberdenUretim_KG", "Yeniçiftlik Aseptik Biberden Yapılan Üretim (KG):");
-            dgvKayitlar.Columns.Add("GonenBiberdenUretim_KG", "Gönen Aseptik Biberden Yapılan Üretim (KG):");
             dgvKayitlar.Columns.Add("ToplamImalat_KG", "Toplam İmalat (KG):");
             dgvKayitlar.Columns.Add("DogalgazBirimMaliyet_SM3", "Doğalgaz Birim Maliyet (SM3/KG):");
             dgvKayitlar.Columns.Add("DogalgazBirimMaliyet_TL", "Doğalgaz Birim Maliyet (₺/KG):");
@@ -2395,15 +2287,11 @@ var headerToKeywords = new Dictionary<string, string[]>
                     kayit.AseptikBiber_KG.ToString("N2"),
                     kayit.AseptikDomatestenUretim_KG.ToString("N2"),
                     kayit.AseptikBiberdenUretim_KG.ToString("N2"),
-                    kayit.YeniciftlikDomatestenUretim_KG.ToString("N2"),
-                    kayit.GonenDomatestenUretim_KG.ToString("N2"),
-                    kayit.YeniciftlikBiberdenUretim_KG.ToString("N2"),
-                    kayit.GonenBiberdenUretim_KG.ToString("N2"),
-                    kayit.ToplamImalat_KG.ToString("N2"),
-                    kayit.DogalgazBirimMaliyet_SM3.ToString("N4"),
-                    kayit.DogalgazBirimMaliyet_TL.ToString("N4"),
-                    kayit.ElektrikBirimMaliyet_KWH.ToString("N4"),
-                    kayit.ElektrikBirimMaliyet_TL.ToString("N2"),
+                    GetBolgesizToplamImalat(kayit).ToString("N2"),
+                    GetBolgesizBirimDeger(kayit.DogalgazBirimMaliyet_SM3, kayit).ToString("N4"),
+                    GetBolgesizBirimDeger(kayit.DogalgazBirimMaliyet_TL, kayit).ToString("N4"),
+                    GetBolgesizBirimDeger(kayit.ElektrikBirimMaliyet_KWH, kayit).ToString("N4"),
+                    GetBolgesizBirimDeger(kayit.ElektrikBirimMaliyet_TL, kayit).ToString("N2"),
                     kayit.GercekDomatesRandimani.ToString("N2"),
                     kayit.GercekBiberRandimani.ToString("N2")
                 );
@@ -2440,10 +2328,6 @@ var headerToKeywords = new Dictionary<string, string[]>
                 toplamAseptikBiber.ToString("N2"),
                 toplamAseptikDomatestenUretim.ToString("N2"),
                 toplamAseptikBiberdenUretim.ToString("N2"),
-                toplamYeniciftlikDomates.ToString("N2"),
-                toplamGonenDomates.ToString("N2"),
-                toplamYeniciftlikBiber.ToString("N2"),
-                toplamGonenBiber.ToString("N2"),
                 toplamImalat.ToString("N2"),
                 ortDogalgazBirimSM3.ToString("N4"), // Ortalama SM3/KG
                 ortDogalgazBirimTL.ToString("N4"), // Ortalama TL/KG (doğalgaz)
@@ -2477,132 +2361,6 @@ var headerToKeywords = new Dictionary<string, string[]>
             return decimal.TryParse(text, out var result) ? result : 0;
         }
 
-        private void BtnBolgeselTransfer_Click(object? sender, EventArgs e)
-        {
-            // Bölgesel Transfer Dialog
-            using var dialog = new Form
-            {
-                Text = "Bölgesel Transferden Yapılan Üretim",
-                Size = new Size(400, 320),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = Color.White
-            };
-
-            var tblLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 6,
-                Padding = new Padding(20)
-            };
-            tblLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-            tblLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-            for (int i = 0; i < 6; i++)
-                tblLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66f));
-
-            // Bilgi Label
-            var lblInfo = new Label 
-            { 
-                Text = "Bu değerler form kaydedildiğinde birlikte kaydedilecektir.", 
-                Dock = DockStyle.Fill, 
-                TextAlign = ContentAlignment.MiddleCenter, 
-                Font = new Font("Segoe UI", 9, FontStyle.Italic),
-                ForeColor = Color.FromArgb(100, 100, 100)
-            };
-
-            // Bölge Seçimi
-            var lblBolge = new Label { Text = "Bölge:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-            var cmbBolge = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 10) };
-            cmbBolge.Items.AddRange(new object[] { "Yeniçiftlik", "Gönen" });
-            cmbBolge.SelectedIndex = 0;
-
-            // Ürün Seçimi
-            var lblUrun = new Label { Text = "Ürün:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-            var cmbUrun = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 10) };
-            cmbUrun.Items.AddRange(new object[] { "Domates", "Biber" });
-            cmbUrun.SelectedIndex = 0;
-
-            // Miktar
-            var lblMiktar = new Label { Text = "Miktar (KG):", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-            var txtMiktar = CreateNumericTextBox();
-            txtMiktar.Dock = DockStyle.Fill;
-
-            // Butonlar
-            var pnlButonlar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-            var btnIptal = new Button
-            {
-                Text = "İptal",
-                Size = new Size(80, 35),
-                BackColor = Color.FromArgb(108, 117, 125),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold)
-            };
-            btnIptal.Click += (s, ev) => dialog.DialogResult = DialogResult.Cancel;
-
-            var btnEkle = new Button
-            {
-                Text = "Ekle",
-                Size = new Size(80, 35),
-                BackColor = Color.FromArgb(40, 167, 69),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 10, FontStyle.Bold)
-            };
-            btnEkle.Click += (s, ev) =>
-            {
-                var miktar = ParseDecimal(txtMiktar.Text);
-                if (miktar <= 0)
-                {
-                    MessageBox.Show("Lütfen geçerli bir miktar giriniz.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                var bolge = cmbBolge.SelectedItem?.ToString();
-                var urun = cmbUrun.SelectedItem?.ToString();
-
-                // İlgili class değişkenine değeri ekle (Kaydet butonunda kullanılacak)
-                if (bolge == "Yeniçiftlik" && urun == "Domates")
-                {
-                    _yeniciftlikDomatestenUretim += miktar;
-                }
-                else if (bolge == "Yeniçiftlik" && urun == "Biber")
-                {
-                    _yeniciftlikBiberdenUretim += miktar;
-                }
-                else if (bolge == "Gönen" && urun == "Domates")
-                {
-                    _gonenDomatestenUretim += miktar;
-                }
-                else if (bolge == "Gönen" && urun == "Biber")
-                {
-                    _gonenBiberdenUretim += miktar;
-                }
-
-                MessageBox.Show($"{bolge} - {urun} için {miktar:N2} KG eklendi.\n\nFormu kaydettiğinizde bu değer de kaydedilecek.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                dialog.DialogResult = DialogResult.OK;
-            };
-
-            pnlButonlar.Controls.Add(btnIptal);
-            pnlButonlar.Controls.Add(btnEkle);
-
-            tblLayout.Controls.Add(lblInfo, 0, 0);
-            tblLayout.SetColumnSpan(lblInfo, 2);
-            tblLayout.Controls.Add(lblBolge, 0, 1);
-            tblLayout.Controls.Add(cmbBolge, 1, 1);
-            tblLayout.Controls.Add(lblUrun, 0, 2);
-            tblLayout.Controls.Add(cmbUrun, 1, 2);
-            tblLayout.Controls.Add(lblMiktar, 0, 3);
-            tblLayout.Controls.Add(txtMiktar, 1, 3);
-            tblLayout.Controls.Add(pnlButonlar, 0, 5);
-            tblLayout.SetColumnSpan(pnlButonlar, 2);
-
-            dialog.Controls.Add(tblLayout);
-            dialog.ShowDialog();
-        }
         private void BtnDogalgazGunluk_Click(object? sender, EventArgs e)
         {
             // Manuel tarih/SM3 giris adimlarini kaldirdik; bu buton
@@ -2707,8 +2465,9 @@ var headerToKeywords = new Dictionary<string, string[]>
                     return;
                 }
 
-                lblDurum.Text = $"{seciliKayit.Tarih:dd.MM.yyyy} tarihli kayıt bulundu. (İmalat: {seciliKayit.ToplamImalat_KG:N2} KG)";
-                lblDurum.ForeColor = seciliKayit.ToplamImalat_KG > 0 ? Color.FromArgb(33, 37, 41) : Color.FromArgb(184, 134, 11);
+                var toplamImalat = GetBolgesizToplamImalat(seciliKayit);
+                lblDurum.Text = $"{seciliKayit.Tarih:dd.MM.yyyy} tarihli kayıt bulundu. (İmalat: {toplamImalat:N2} KG)";
+                lblDurum.ForeColor = toplamImalat > 0 ? Color.FromArgb(33, 37, 41) : Color.FromArgb(184, 134, 11);
 
                 txtTuketimKWH.Text = FormatInput(seciliKayit.ElektrikTuketimi_KWH);
 
@@ -2744,7 +2503,8 @@ var headerToKeywords = new Dictionary<string, string[]>
                 }
                 else
                 {
-                    if (seciliKayit != null && seciliKayit.ElektrikTuketimi_KWH > 0 && seciliKayit.ToplamImalat_KG > 0 && seciliKayit.ElektrikBirimMaliyet_TL > 0)
+                    var imalatMiktari = GetBolgesizToplamImalat(seciliKayit);
+                    if (seciliKayit.ElektrikTuketimi_KWH > 0 && imalatMiktari > 0 && seciliKayit.ElektrikBirimMaliyet_TL > 0)
                     {
                         var gunlukTutar = seciliKayit.ElektrikBirimMaliyet_TL * seciliKayit.ToplamImalat_KG;
                         birimFiyat = gunlukTutar / seciliKayit.ElektrikTuketimi_KWH;
@@ -2757,7 +2517,7 @@ var headerToKeywords = new Dictionary<string, string[]>
                     return;
                 }
 
-                var toplamImalat = seciliKayit.ToplamImalat_KG;
+                var toplamImalat = GetBolgesizToplamImalat(seciliKayit);
 
                 // Yalnızca pozitif giriş değerleri ile güncelleme yap
                 if (tuketimKWH > 0)
